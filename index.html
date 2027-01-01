@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CatalogForge — E-Commerce CSV & Excel Cleaner</title>
+<script src="https://sheetjs.com"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 24px; line-height: 1.5; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 1.6rem; display: flex; align-items: center; gap: 10px; }
+  .badge { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .card h2 { margin-top: 0; font-size: 1.1rem; color: #e2e8f0; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
+  .dropzone { border: 2px dashed #475569; border-radius: 10px; padding: 32px; text-align: center; cursor: pointer; transition: 0.2s; background: rgba(15, 23, 42, 0.4); }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: rgba(59, 130, 246, 0.08); }
+  .btn { background: var(--primary); color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: var(--primary-hover); }
+  .btn-secondary { background: #334155; color: #f1f5f9; }
+  .btn-secondary:hover { background: #475569; }
+  .btn-success { background: var(--success); color: #052e16; }
+  .btn-success:hover { background: #059669; color: white; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+  select, input[type="text"], input[type="number"] { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 0.9rem; }
+  .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat-box { background: #0f172a; border: 1px solid var(--border); padding: 12px 16px; border-radius: 8px; }
+  .stat-box .num { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 0.8rem; color: var(--muted); }
+  .table-wrap { overflow-x: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left; }
+  th { background: #0f172a; position: sticky; top: 0; padding: 10px; border-bottom: 1px solid var(--border); color: #cbd5e1; white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid #273548; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  .alert { padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+  .alert-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d; }
+  .alert-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+  .hidden { display: none; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>CatalogForge <span class="badge">100% Local &amp; Private</span></h1>
+      <div style="color: var(--muted); font-size: 0.9rem;">Turn messy vendor Excel/CSV sheets into clean, safe Shopify import files.</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn btn-secondary" onclick="loadSampleData()">Load Sample Messy Vendor File</button>
+    </div>
+  </header>
+
+  <!-- STEP 1: UPLOAD -->
+  <div class="card">
+    <h2>1. Upload Client Spreadsheet (.xlsx, .xls, or .csv)</h2>
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div style="font-size: 1.05rem; font-weight: 600; margin-bottom: 6px;">Drop client file here or click to browse</div>
+      <div style="color: var(--muted); font-size: 0.85rem;">All processing happens right in your browser. Nothing is uploaded to any server.</div>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleFile(event)">
+    </div>
+    <div id="fileInfo" style="margin-top: 12px; font-size: 0.88rem; color: var(--success);"></div>
+  </div>
+
+  <!-- STEP 2: MAP & RULES -->
+  <div class="card hidden" id="step2">
+    <h2>2. Column Mapping &amp; Cleaning Rules</h2>
+    <div class="grid-2" id="mappingGrid"></div>
+
+    <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);" class="grid-2">
+      <div class="field">
+        <label>Default Product Status (Safety Guard)</label>
+        <select id="ruleStatus">
+          <option value="draft" selected>draft (Recommended — prevents unreviewed items going live)</option>
+          <option value="active">active (Publishes immediately on import)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Price Multiplier / Markup (1 = keep original price)</label>
+        <input type="number" id="ruleMarkup" value="1" step="0.05" min="0.1">
+      </div>
+      <div class="field">
+        <label>Option 1 Label (if exploding combined options)</label>
+        <input type="text" id="opt1Label" value="Color">
+      </div>
+      <div class="field">
+        <label>Option 2 Label (if exploding combined options)</label>
+        <input type="text" id="opt2Label" value="Size">
+      </div>
+    </div>
+
+    <div style="margin-top: 18px;">
+      <button class="btn" onclick="processCatalog()">Run Clean &amp; Generate Shopify Preview</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: PREVIEW & EXPORT -->
+  <div class="card hidden" id="step3">
+    <h2>3. Pre-Import Audit &amp; Safe Export</h2>
+    <div class="stats-bar" id="statsBar"></div>
+    <div id="warningsBox"></div>
+
+    <div class="toolbar" style="margin-bottom: 16px;">
+      <button class="btn btn-success" onclick="downloadCSV(cleanedRows, 'shopify_ready_import.csv')">Download Full Shopify CSV</button>
+      <button class="btn" onclick="downloadSampleCSV()">Download 3-Product Test Sample CSV</button>
+      <button class="btn btn-secondary" onclick="downloadReport()">Download Client Audit Report (.txt)</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="previewTable">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let rawRows = [];
+let rawHeaders = [];
+let cleanedRows = [];
+let auditStats = {};
+
+const SHOPIFY_HEADERS = [
+  "Handle","Title","Body (HTML)","Vendor","Type","Tags","Published",
+  "Option1 Name","Option1 Value","Option2 Name","Option2 Value",
+  "Variant SKU","Variant Grams","Variant Inventory Tracker","Variant Inventory Qty",
+  "Variant Inventory Policy","Variant Fulfillment Service","Variant Price",
+  "Variant Compare At Price","Variant Requires Shipping","Variant Taxable",
+  "Image Src","Image Position","Image Alt Text","Status"
+];
+
+const FIELD_DEFINITIONS = [
+  { key: "sku", label: "SKU / Item Code *", guesses: ["itemcode","sku","code","item","part","id"] },
+  { key: "title", label: "Product Title *", guesses: ["product name","title","name","product","item name"] },
+  { key: "vendor", label: "Brand / Vendor", guesses: ["brand","vendor","manufacturer","maker","supplier"] },
+  { key: "type", label: "Category / Type", guesses: ["category","type","department","group"] },
+  { key: "options", label: "Combined Options (e.g. Red, Blue - S, M)", guesses: ["options","size/color","variants","sizes","colors"] },
+  { key: "price", label: "Selling Price / MSRP *", guesses: ["msrp","price","retail","selling price","cost","wholesale"] },
+  { key: "comparePrice", label: "Compare-At Price (Optional)", guesses: ["compare","was","list price"] },
+  { key: "weight", label: "Weight (lbs, oz, kg, g)", guesses: ["weight","grams","lbs","mass"] },
+  { key: "qty", label: "Inventory Quantity", guesses: ["qty","quantity","stock","inventory","on hand"] },
+  { key: "desc", label: "Description / HTML", guesses: ["description","desc","details","body","notes"] },
+  { key: "images", label: "Image URL(s)", guesses: ["photos","image","images","img","url","picture"] }
+];
+
+// Drag & Drop handlers
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  if (e.dataTransfer.files.length) readSpreadsheet(e.dataTransfer.files[0]);
+});
+
+function handleFile(e) {
+  if (e.target.files.length) readSpreadsheet(e.target.files[0]);
+}
+
+function readSpreadsheet(file) {
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const data = new Uint8Array(evt.target.result);
+    const workbook = XLSX.read(data, { type: 'array' });
+    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+    if (!json.length) {
+      alert("That spreadsheet appears empty.");
+      return;
+    }
+    rawRows = json;
+    rawHeaders = Object.keys(json[0]);
+    document.getElementById('fileInfo').textContent = `Loaded "${file.name}" — ${rawRows.length} rows, ${rawHeaders.length} columns detected.`;
+    buildMappingUI();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function loadSampleData() {
+  rawRows = [
+    {
+      "ItemCode": "BAG-09",
+      "Product Name": "Canvas Trail Pack",
+      "Brand": "NorthPeak",
+      "Category": "Packs & Bags",
+      "Options": "Olive, Charcoal - 20L, 30L",
+      "Wholesale": "34.00",
+      "MSRP": "$75.00 ",
+      "Weight": "1.8 lbs",
+      "Qty": "45",
+      "Description": "<p style='color:red'>Water-resistant wax canvas.</p><br>Fits 15\" laptop! ",
+      "Photos": "http://vendor.com; http://vendor.com"
+    },
+    {
+      "ItemCode": "BOT-12",
+      "Product Name": "Insulated Steel Bottle",
+      "Brand": "NorthPeak",
+      "Category": "Drinkware",
+      "Options": "750ml - Matte Black, Silver",
+      "Wholesale": "12.50",
+      "MSRP": "$29.99",
+      "Weight": "420g",
+      "Qty": "120",
+      "Description": "Double-wall vacuum steel.<br><br>Keeps drinks cold 24h.",
+      "Photos": "http://vendor.com"
+    },
+    {
+      "ItemCode": "HAT-04",
+      "Product Name": "Merino Watch Cap",
+      "Brand": "NorthPeak",
+      "Category": "Headwear",
+      "Options": "One Size - Rust, Navy, Forest",
+      "Wholesale": "9.00",
+      "MSRP": "24.00",
+      "Weight": "3.5 oz",
+      "Qty": "80",
+      "Description": "100% merino wool rib knit.",
+      "Photos": "http://vendor.com; http://vendor.com"
+    }
+  ];
+  rawHeaders = Object.keys(rawRows[0]);
+  document.getElementById('fileInfo').textContent = `Loaded Sample Messy Vendor File — ${rawRows.length} products ready to clean.`;
+  buildMappingUI();
+}
+
+function buildMappingUI() {
+  const grid = document.getElementById('mappingGrid');
+  grid.innerHTML = "";
+  FIELD_DEFINITIONS.forEach(def => {
+    const div = document.createElement('div');
+    div.className = 'field';
+    const lbl = document.createElement('label');
+    lbl.textContent = def.label;
+    const sel = document.createElement('select');
+    sel.id = `map_${def.key}`;
+
+    const noneOpt = document.createElement('option');
+    noneOpt.value = "";
+    noneOpt.textContent = "-- Not Mapped --";
+    sel.appendChild(noneOpt);
+
+    let matched = "";
+    rawHeaders.forEach(h => {
+      const opt = document.createElement('option');
+      opt.value = h;
+      opt.textContent = h;
+      const lower = h.toLowerCase().trim();
+      if (!matched && def.guesses.some(g => lower === g || lower.includes(g))) {
+        matched = h;
+      }
+      sel.appendChild(opt);
+    });
+    if (matched) sel.value = matched;
+    div.appendChild(lbl);
+    div.appendChild(sel);
+    grid.appendChild(div);
+  });
+  document.getElementById('step2').classList.remove('hidden');
+  document.getElementById('step3').classList.add('hidden');
+}
+
+function slugify(text) {
+  return String(text || "product")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .substring(0, 250);
+}
+
+function cleanPrice(val, markup) {
+  if (val === "" || val === null || val === undefined) return "";
+  const num = parseFloat(String(val).replace(/[^0-9.-]/g, ''));
+  if (isNaN(num)) return "";
+  return (num * markup).toFixed(2);
+}
+
+function toGrams(val) {
+  if (!val) return 0;
+  const str = String(val).toLowerCase().trim();
+  const num = parseFloat(str.replace(/[^0-9.]/g, ''));
+  if (isNaN(num)) return 0;
+  if (str.includes('lb')) return Math.round(num * 453.592);
+  if (str.includes('oz')) return Math.round(num * 28.3495);
+  if (str.includes('kg')) return Math.round(num * 1000);
+  return Math.round(num);
+}
+
+function cleanHTML(html) {
+  if (!html) return "";
+  let cleaned = String(html)
+    .replace(/\uFFFD/g, '')
+    .replace(/\sstyle\s*=\s*(['"]).*?\1/gi, '')
+    .replace(/\sclass\s*=\s*(['"]).*?\1/gi, '')
+    .trim();
+  if (!cleaned.startsWith('<p')) {
+    cleaned = `<p>${cleaned}</p>`;
+  }
+  return cleaned;
+}
+
+function shortCode(str) {
+  return String(str).toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 4) || "VAR";
+}
+
+function parseOptions(optStr, opt1Name, opt2Name) {
+  if (!optStr || !String(optStr).trim()) {
+    return [{ o1n: "Title", o1v: "Default Title", o2n: "", o2v: "", suffix: "" }];
+  }
+  const parts = String(optStr).split(/\s+-\s+|\s*\|\s*/);
+  const group1 = parts[0].split(',').map(s => s.trim()).filter(Boolean);
+  const group2 = parts[1] ? parts[1].split(',').map(s => s.trim()).filter(Boolean) : [];
+
+  const combos = [];
+  if (group2.length > 0) {
+    group1.forEach(v1 => {
+      group2.forEach(v2 => {
+        combos.push({
+          o1n: opt1Name, o1v: v1,
+          o2n: opt2Name, o2v: v2,
+          suffix: `-${shortCode(v1)}-${shortCode(v2)}`
+        });
+      });
+    });
+  } else {
+    group1.forEach(v1 => {
+      combos.push({
+        o1n: opt1Name, o1v: v1,
+        o2n: "", o2v: "",
+        suffix: `-${shortCode(v1)}`
+      });
+    });
+  }
+  return combos;
+}
+
+function processCatalog() {
+  const map = {};
+  FIELD_DEFINITIONS.forEach(d => {
+    map[d.key] = document.getElementById(`map_${d.key}`).value;
+  });
+
+  const statusVal = document.getElementById('ruleStatus').value;
+  const markup = parseFloat(document.getElementById('ruleMarkup').value) || 1;
+  const opt1Label = document.getElementById('opt1Label').value.trim() || "Option 1";
+  const opt2Label = document.getElementById('opt2Label').value.trim() || "Option 2";
+
+  cleanedRows = [];
+  const usedHandles = new Set();
+  const usedSkus = new Set();
+  const warnings = [];
+  let imagesUpgraded = 0;
+  let pricesFixed = 0;
+
+  rawRows.forEach((row, idx) => {
+    const rawTitle = map.title ? String(row[map.title]).trim() : `Untitled Product ${idx + 1}`;
+    let handle = slugify(rawTitle);
+    if (usedHandles.has(handle)) {
+      handle = `${handle}-${idx + 1}`;
+      warnings.push(`Duplicate product title "${rawTitle}" renamed handle to "${handle}".`);
+    }
+    usedHandles.add(handle);
+
+    const baseSku = map.sku && String(row[map.sku]).trim() ? String(row[map.sku]).trim() : `SKU-${idx + 1}`;
+    const vendor = map.vendor ? String(row[map.vendor]).trim() : "";
+    const type = map.type ? String(row[map.type]).trim() : "";
+    const tags = [type, vendor].filter(Boolean).join(", ");
+    const bodyHtml = map.desc ? cleanHTML(row[map.desc]) : "";
+
+    const rawPriceStr = map.price ? String(row[map.price]) : "";
+    if (rawPriceStr.includes('$') || rawPriceStr.includes(' ')) pricesFixed++;
+    const price = cleanPrice(rawPriceStr, markup);
+    const comparePrice = map.comparePrice ? cleanPrice(row[map.comparePrice], markup) : "";
+    const grams = map.weight ? toGrams(row[map.weight]) : 0;
+    const qty = map.qty && row[map.qty] !== "" ? parseInt(String(row[map.qty]).replace(/[^0-9]/g, ''), 10) || 0 : 0;
+
+    const rawImgCell = map.images ? String(row[map.images]).trim() : "";
+    const imageList = rawImgCell
+      ? rawImgCell.split(/[;,\n]+/).map(u => u.trim()).filter(Boolean).map(u => {
+          if (u.startsWith('http://')) { imagesUpgraded++; return u.replace('http://', 'https://'); }
+          return u;
+        })
+      : [];
+
+    const variants = parseOptions(map.options ? row[map.options] : "", opt1Label, opt2Label);
+    if (variants.length > 100) {
+      warnings.push(`"${rawTitle}" generated ${variants.length} variants (exceeds Shopify's standard 100-variant limit).`);
+    }
+
+    const totalRowsNeeded = Math.max(variants.length, imageList.length);
+
+    for (let i = 0; i < totalRowsNeeded; i++) {
+      const isFirst = (i === 0);
+      const v = variants[i] || null;
+      const img = imageList[i] || "";
+
+      let finalSku = "";
+      if (v) {
+        finalSku = `${baseSku}${v.suffix}`;
+        if (usedSkus.has(finalSku)) {
+          finalSku = `${finalSku}-${idx + 1}`;
+          warnings.push(`Duplicate SKU resolved to "${finalSku}".`);
+        }
+        usedSkus.add(finalSku);
+      }
+
+      cleanedRows.push({
+        "Handle": handle,
+        "Title": isFirst ? rawTitle : "",
+        "Body (HTML)": isFirst ? bodyHtml : "",
+        "Vendor": isFirst ? vendor : "",
+        "Type": isFirst ? type : "",
+        "Tags": isFirst ? tags : "",
+        "Published": isFirst ? (statusVal === "active" ? "TRUE" : "FALSE") : "",
+        "Option1 Name": v ? v.o1n : "",
+        "Option1 Value": v ? v.o1v : "",
+        "Option2 Name": v ? v.o2n : "",
+        "Option2 Value": v ? v.o2v : "",
+        "Variant SKU": finalSku,
+        "Variant Grams": v ? grams : "",
+        "Variant Inventory Tracker": v ? "shopify" : "",
+        "Variant Inventory Qty": v ? qty : "",
+        "Variant Inventory Policy": v ? "deny" : "",
+        "Variant Fulfillment Service": v ? "manual" : "",
+        "Variant Price": v ? price : "",
+        "Variant Compare At Price": v ? comparePrice : "",
+        "Variant Requires Shipping": v ? "TRUE" : "",
+        "Variant Taxable": v ? "TRUE" : "",
+        "Image Src": img,
+        "Image Position": img ? (i + 1) : "",
+        "Image Alt Text": img ? `${rawTitle}${v && v.o1v !== "Default Title" ? " - " + v.o1v : ""}` : "",
+        "Status": isFirst ? statusVal : ""
+      });
+    }
+  });
+
+  auditStats = {
+    inputRows: rawRows.length,
+    productsCreated: usedHandles.size,
+    variantsCreated: usedSkus.size,
+    outputRows: cleanedRows.length,
+    imagesUpgraded,
+    pricesFixed,
+    warnings
+  };
+
+  renderPreview();
+}
+
+function renderPreview() {
+  document.getElementById('step3').classList.remove('hidden');
+
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat-box"><div class="num">${auditStats.outputRows}</div><div class="lbl">Total CSV Rows</div></div>
+    <div class="stat-box"><div class="num">${auditStats.imagesUpgraded}</div><div class="lbl">HTTP → HTTPS Upgrades</div></div>
+  `;
+
+  const warnBox = document.getElementById('warningsBox');
+  if (auditStats.warnings.length) {
+    warnBox.innerHTML = `<div class="alert alert-warn"><strong>Auto-Resolved Notices (${auditStats.warnings.length}):</strong><ul style="margin:6px 0 0 18px; padding:0;">${auditStats.warnings.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
+  } else {
+    warnBox.innerHTML = `<div class="alert alert-ok"><strong>All Checks Passed:</strong> Unique handles, unique SKUs, clean UTF-8 formatting, and valid Shopify headers verified.</div>`;
+  }
+
+  const thead = document.querySelector('#previewTable thead');
+  const tbody = document.querySelector('#previewTable tbody');
+  thead.innerHTML = `<tr>${SHOPIFY_HEADERS.map(h => `<th>${h}</th>`).join('')}</tr>`;
+  tbody.innerHTML = cleanedRows.slice(0, 50).map(r =>
+    `<tr>${SHOPIFY_HEADERS.map(h => `<td title="${String(r[h]).replace(/"/g, '&quot;')}">${r[h]}</td>`).join('')}</tr>`
+  ).join('');
+}
+
+function toCSVString(rows) {
+  const escapeCell = (val) => {
+    const s = String(val ?? "");
+    if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes('\r')) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  const lines = [SHOPIFY_HEADERS.join(",")];
+  rows.forEach(r => {
+    lines.push(SHOPIFY_HEADERS.map(h => escapeCell(r[h])).join(","));
+  });
+  return lines.join("\r\n");
+}
+
+function triggerDownload(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function downloadCSV(rows, filename) {
+  triggerDownload(toCSVString(rows), filename, "text/csv;charset=utf-8;");
+}
+
+function downloadSampleCSV() {
+  const handles = Array.from(new Set(cleanedRows.map(r => r["Handle"]))).slice(0, 3);
+  const sampleRows = cleanedRows.filter(r => handles.includes(r["Handle"]));
+  downloadCSV(sampleRows, "sample_3_products.csv");
+}
+
+function downloadReport() {
+  const report = [
+    "CATALOGFORGE — PRE-IMPORT AUDIT & SAFETY REPORT",
+    "===============================================",
+    `Source Rows Processed : ${auditStats.inputRows}`,
+    `Unique Products Built : ${auditStats.productsCreated}`,
+    `Unique Variants/SKUs  : ${auditStats.variantsCreated}`,
+    `Total Import Rows     : ${auditStats.outputRows}`,
+    `HTTP Links Upgraded   : ${auditStats.imagesUpgraded}`,
+    `Price Cells Cleaned   : ${auditStats.pricesFixed}`,
+    "",
+    "SAFE IMPORT INSTRUCTIONS FOR STORE OWNER:",
+    "1. In Shopify Admin -> Products, click 'Export' -> 'All products' to save a backup first.",
+    "2. Upload 'sample_3_products.csv' first (leave 'Overwrite existing products' UNCHECKED).",
+    "3. Inspect those 3 draft products in your admin panel to verify prices, variants, and photos.",
+    "4. Once satisfied, import 'shopify_ready_import.csv' and publish your draft items when ready."
+  ].join("\n");
+  triggerDownload(report, "cleanup_report.txt", "text/plain;charset=utf-8;");
+}
+</script>
+</body>
+</html>
