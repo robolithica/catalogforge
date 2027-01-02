@@ -230,20 +230,28 @@ function readSpreadsheet(file) {
   const reader = new FileReader();
   reader.onload = function(evt) {
     const data = new Uint8Array(evt.target.result);
-    const workbook = XLSX.read(data, { type: 'array' });
+    const workbook = XLSX.read(data, { type: 'array', raw: false });
     const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-    const json = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+    // Skip top supplier letterhead/banner rows (find first row with >= 3 non-empty cells)
+    const matrix = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+    const headerRowIndex = matrix.findIndex(r => r.filter(cell => String(cell).trim() !== "").length >= 3);
+    const startRow = headerRowIndex > 0 ? headerRowIndex : 0;
+
+    const json = XLSX.utils.sheet_to_json(firstSheet, { defval: "", range: startRow, raw: false });
     if (!json.length) {
       alert("That spreadsheet appears empty.");
       return;
     }
     rawRows = json;
     rawHeaders = Object.keys(json[0]);
-    document.getElementById('fileInfo').textContent = `Loaded "${file.name}" — ${rawRows.length} rows, ${rawHeaders.length} columns detected.`;
+    const skippedNote = startRow > 0 ? ` (skipped ${startRow} top banner row(s))` : "";
+    document.getElementById('fileInfo').textContent = `Loaded "${file.name}" — ${rawRows.length} rows, ${rawHeaders.length} columns detected${skippedNote}.`;
     buildMappingUI();
   };
   reader.readAsArrayBuffer(file);
 }
+
 
 function loadSampleData() {
   rawRows = [
@@ -388,6 +396,49 @@ function shortCode(str) {
   return String(str).toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 4) || "VAR";
 }
 
+function cleanStock(val) {
+  const upper = String(val ?? '').trim().toUpperCase();
+  if (!upper) return 0;
+  if (['Y', 'YES', 'AVAILABLE', 'IN STOCK'].includes(upper)) return 1;
+  if (['OUT', 'ETA', 'BACKORDER', 'SOLD OUT', 'N', 'NO'].some(k => upper.includes(k))) return 0;
+  const match = upper.match(/\d+/);
+  return match ? parseInt(match[0], 10) : 0;
+}
+
+function extractTitleOptions(rawTitle, opt1Name, opt2Name) {
+  const cleanMain = String(rawTitle || '').replace(/\([^)]+\)/g, '').trim();
+  const colors = ['Black', 'Navy', 'Red', 'Blue', 'Green', 'Gray', 'Grey', 'White', 'Olive', 'Tan', 'Charcoal', 'Rust', 'Forest', 'Silver', 'Matte Black'];
+  const sizeMap = { XS: 'XS', S: 'Small', M: 'Medium', L: 'Large', XL: 'XL', XXL: 'XXL', SMALL: 'Small', MEDIUM: 'Medium', LARGE: 'Large', 'ONE SIZE': 'One Size' };
+
+  let foundColor = '';
+  let foundSize = '';
+  const tokens = cleanMain.split(/[-,]/).map(t => t.trim()).filter(Boolean);
+  const baseParts = [];
+
+  for (const token of tokens) {
+    const colorHit = colors.find(c => c.toLowerCase() === token.toLowerCase());
+    const sizeHit = sizeMap[token.toUpperCase()];
+    if (colorHit && !foundColor) foundColor = colorHit;
+    else if (sizeHit && !foundSize) foundSize = sizeHit;
+    else baseParts.push(token);
+  }
+
+  const baseTitle = (baseParts.join(' - ').replace(/\bMens\b/gi, "Men's")) || cleanMain;
+  if (!foundColor && !foundSize) return { baseTitle, extractedOpt: null };
+
+  return {
+    baseTitle,
+    extractedOpt: {
+      o1n: foundColor ? opt1Name : opt2Name,
+      o1v: foundColor || foundSize,
+      o2n: foundColor && foundSize ? opt2Name : '',
+      o2v: foundColor && foundSize ? foundSize : '',
+      suffix: '',
+      isDefault: false
+    }
+  };
+}
+
 function parseOptions(optStr, opt1Name, opt2Name) {
   if (!optStr || !String(optStr).trim()) {
     return [{ o1n: "Title", o1v: "Default Title", o2n: "", o2v: "", suffix: "", isDefault: true }];
@@ -439,15 +490,16 @@ function processCatalog() {
   let imagesUpgraded = 0;
   let pricesFixed = 0;
 
-  const products = rawRows.map((row, idx) => {
-    const rawTitle = map.title ? String(row[map.title]).trim() : `Untitled Product ${idx + 1}`;
-    let handle = slugify(rawTitle);
-    if (usedHandles.has(handle)) {
-      handle = `${handle}-${idx + 1}`;
-      warnings.push(`Duplicate product title "${rawTitle}" renamed handle to "${handle}".`);
-    }
-    usedHandles.add(handle);
+    const productMap = new Map();
 
+  rawRows.forEach((row, idx) => {
+    const rawTitleCell = map.title ? String(row[map.title]).trim() : `Untitled Product ${idx + 1}`;
+    const hasExplicitOptions = map.options && String(row[map.options]).trim() !== "";
+    const { baseTitle, extractedOpt } = hasExplicitOptions
+      ? { baseTitle: rawTitleCell, extractedOpt: null }
+      : extractTitleOptions(rawTitleCell, opt1Label, opt2Label);
+
+    const handle = slugify(baseTitle);
     const baseSku = map.sku && String(row[map.sku]).trim() ? String(row[map.sku]).trim() : `SKU-${idx + 1}`;
     const vendor = map.vendor ? String(row[map.vendor]).trim() : "";
     const type = map.type ? String(row[map.type]).trim() : "";
@@ -459,48 +511,81 @@ function processCatalog() {
     const price = cleanPrice(rawPriceStr, markup);
     const comparePrice = map.comparePrice ? cleanPrice(row[map.comparePrice], markup) : "";
     const grams = map.weight ? toGrams(row[map.weight]) : 0;
-    const qty = map.qty && row[map.qty] !== "" ? parseInt(String(row[map.qty]).replace(/[^0-9]/g, ''), 10) || 0 : 0;
+    const qty = map.qty ? cleanStock(row[map.qty]) : 0;
 
     const rawImgCell = map.images ? String(row[map.images]).trim() : "";
     const imageList = rawImgCell
-      ? rawImgCell.split(/[;,\n]+/).map(u => u.trim()).filter(Boolean).map(u => {
-          if (u.startsWith('http://')) { imagesUpgraded++; return u.replace('http://', 'https://'); }
-          return u;
-        })
+      ? rawImgCell.split(/[;,\n]+/).map(u => u.trim()).filter(Boolean).reduce((acc, u) => {
+          if (u.includes('dropbox.com') && !/(raw=1|dl=1)$/.test(u)) {
+            warnings.push(`Quarantined non-direct Dropbox link on "${baseTitle}": ${u}`);
+            return acc;
+          }
+          if (u.startsWith('http://')) {
+            imagesUpgraded++;
+            acc.push(u.replace('http://', 'https://'));
+          } else {
+            acc.push(u);
+          }
+          return acc;
+        }, [])
       : [];
 
     imageList.forEach(img => {
       if (!/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(img)) {
-        warnings.push(`Image URL for "${rawTitle}" (${img}) does not end in .jpg/.png/.webp — verify it points directly to an image.`);
+        warnings.push(`Image URL for "${baseTitle}" (${img}) does not end in .jpg/.png/.webp — verify it points directly to an image.`);
       }
     });
 
-    const variants = parseOptions(map.options ? row[map.options] : "", opt1Label, opt2Label).map(v => {
+    const rowOptions = extractedOpt
+      ? [extractedOpt]
+      : parseOptions(map.options ? row[map.options] : "", opt1Label, opt2Label);
+
+    const builtVariants = rowOptions.map(v => {
       let finalSku = `${baseSku}${v.suffix}`;
       if (usedSkus.has(finalSku)) {
         finalSku = `${finalSku}-${idx + 1}`;
         warnings.push(`Duplicate SKU resolved to "${finalSku}".`);
       }
       usedSkus.add(finalSku);
-      return { ...v, sku: finalSku };
+      return { ...v, sku: finalSku, price, comparePrice, grams, qty, image: imageList[0] || "" };
     });
 
-    if (variants.length > 100) {
-      warnings.push(`"${rawTitle}" generated ${variants.length} variants (exceeds standard 100-variant limit).`);
+    if (!productMap.has(handle)) {
+      productMap.set(handle, {
+        handle, rawTitle: baseTitle, baseSku, vendor, type, tags, bodyHtml,
+        price, comparePrice, grams, qty, imageList: [...imageList], variants: [...builtVariants]
+      });
+    } else {
+      const existing = productMap.get(handle);
+      existing.variants.push(...builtVariants);
+      imageList.forEach(img => {
+        if (!existing.imageList.includes(img)) existing.imageList.push(img);
+      });
     }
-
-    return { handle, rawTitle, baseSku, vendor, type, tags, bodyHtml, price, comparePrice, grams, qty, imageList, variants };
   });
+
+  const products = Array.from(productMap.values());
+  products.forEach(p => {
+    if (p.variants.length > 100) {
+      warnings.push(`"${p.rawTitle}" generated ${p.variants.length} variants (exceeds standard 100-variant limit).`);
+    }
+  });
+
 
   currentHeaders = PLATFORM_CONFIG[targetPlatform].headers;
 
-  products.forEach(p => {
+    products.forEach(p => {
     if (targetPlatform === "shopify") {
       const totalRowsNeeded = Math.max(p.variants.length, p.imageList.length);
       for (let i = 0; i < totalRowsNeeded; i++) {
         const isFirst = (i === 0);
         const v = p.variants[i] || null;
         const img = p.imageList[i] || "";
+        const vGrams = v ? (v.grams ?? p.grams) : "";
+        const vQty = v ? (v.qty ?? p.qty) : "";
+        const vPrice = v ? (v.price ?? p.price) : "";
+        const vCompare = v ? (v.comparePrice ?? p.comparePrice) : "";
+
         cleanedRows.push({
           "_group": p.handle,
           "Handle": p.handle,
@@ -515,13 +600,13 @@ function processCatalog() {
           "Option2 Name": v ? v.o2n : "",
           "Option2 Value": v ? v.o2v : "",
           "Variant SKU": v ? v.sku : "",
-          "Variant Grams": v ? p.grams : "",
+          "Variant Grams": vGrams,
           "Variant Inventory Tracker": v ? "shopify" : "",
-          "Variant Inventory Qty": v ? p.qty : "",
+          "Variant Inventory Qty": vQty,
           "Variant Inventory Policy": v ? "deny" : "",
           "Variant Fulfillment Service": v ? "manual" : "",
-          "Variant Price": v ? p.price : "",
-          "Variant Compare At Price": v ? p.comparePrice : "",
+          "Variant Price": vPrice,
+          "Variant Compare At Price": vCompare,
           "Variant Requires Shipping": v ? "TRUE" : "",
           "Variant Taxable": v ? "TRUE" : "",
           "Image Src": img,
@@ -532,12 +617,17 @@ function processCatalog() {
       }
     } else if (targetPlatform === "woocommerce") {
       const isVariable = p.variants.length > 1 || !p.variants[0].isDefault;
-      const weightKg = p.grams ? (p.grams / 1000).toFixed(3) : "";
       const pubFlag = statusVal === "active" ? "1" : "0";
       const visFlag = statusVal === "active" ? "visible" : "hidden";
 
       if (!isVariable) {
         const v = p.variants[0];
+        const vGrams = v.grams ?? p.grams;
+        const vQty = v.qty ?? p.qty;
+        const vPrice = v.price ?? p.price;
+        const vCompare = v.comparePrice ?? p.comparePrice;
+        const weightKg = vGrams ? (vGrams / 1000).toFixed(3) : "";
+
         cleanedRows.push({
           "_group": p.handle,
           "Type": "simple",
@@ -548,11 +638,11 @@ function processCatalog() {
           "Visibility in catalog": visFlag,
           "Short description": "",
           "Description": p.bodyHtml,
-          "In stock?": p.qty > 0 ? "1" : "0",
-          "Stock": p.qty,
+          "In stock?": vQty > 0 ? "1" : "0",
+          "Stock": vQty,
           "Weight (kg)": weightKg,
-          "Sale price": p.comparePrice ? p.price : "",
-          "Regular price": p.comparePrice || p.price,
+          "Sale price": vCompare ? vPrice : "",
+          "Regular price": vCompare || vPrice,
           "Categories": p.type,
           "Tags": p.tags,
           "Images": p.imageList.join(", "),
@@ -565,6 +655,7 @@ function processCatalog() {
         const attr2Vals = Array.from(new Set(p.variants.map(v => v.o2v).filter(Boolean))).join(", ");
         const attr1Name = p.variants[0].o1n;
         const attr2Name = p.variants[0].o2n;
+        const parentWeightKg = p.grams ? (p.grams / 1000).toFixed(3) : "";
 
         cleanedRows.push({
           "_group": p.handle,
@@ -578,7 +669,7 @@ function processCatalog() {
           "Description": p.bodyHtml,
           "In stock?": "1",
           "Stock": "",
-          "Weight (kg)": weightKg,
+          "Weight (kg)": parentWeightKg,
           "Sale price": "",
           "Regular price": "",
           "Categories": p.type,
@@ -590,6 +681,12 @@ function processCatalog() {
         });
 
         p.variants.forEach((v, vIdx) => {
+          const vGrams = v.grams ?? p.grams;
+          const vQty = v.qty ?? p.qty;
+          const vPrice = v.price ?? p.price;
+          const vCompare = v.comparePrice ?? p.comparePrice;
+          const weightKg = vGrams ? (vGrams / 1000).toFixed(3) : "";
+
           cleanedRows.push({
             "_group": p.handle,
             "Type": "variation",
@@ -600,14 +697,14 @@ function processCatalog() {
             "Visibility in catalog": visFlag,
             "Short description": "",
             "Description": "",
-            "In stock?": p.qty > 0 ? "1" : "0",
-            "Stock": p.qty,
+            "In stock?": vQty > 0 ? "1" : "0",
+            "Stock": vQty,
             "Weight (kg)": weightKg,
-            "Sale price": p.comparePrice ? p.price : "",
-            "Regular price": p.comparePrice || p.price,
+            "Sale price": vCompare ? vPrice : "",
+            "Regular price": vCompare || vPrice,
             "Categories": "",
             "Tags": "",
-            "Images": p.imageList[vIdx] || "",
+            "Images": v.image || p.imageList[vIdx] || "",
             "Parent": p.baseSku,
             "Attribute 1 name": attr1Name, "Attribute 1 value(s)": v.o1v, "Attribute 1 visible": "", "Attribute 1 global": "0",
             "Attribute 2 name": attr2Name, "Attribute 2 value(s)": v.o2v, "Attribute 2 visible": "", "Attribute 2 global": attr2Name ? "0" : ""
@@ -617,6 +714,9 @@ function processCatalog() {
     } else if (targetPlatform === "square") {
       p.variants.forEach(v => {
         const varLabel = v.isDefault ? "Regular" : [v.o1v, v.o2v].filter(Boolean).join(", ");
+        const vPrice = v.price ?? p.price;
+        const vQty = v.qty ?? p.qty;
+
         cleanedRows.push({
           "_group": p.handle,
           "Token": `#${p.handle}`,
@@ -625,12 +725,12 @@ function processCatalog() {
           "SKU": v.sku,
           "Description": stripHTML(p.bodyHtml),
           "Category": p.type,
-          "Price": p.price,
+          "Price": vPrice,
           "Option Name 1": v.isDefault ? "" : v.o1n,
           "Option Value 1": v.isDefault ? "" : v.o1v,
           "Option Name 2": v.o2n || "",
           "Option Value 2": v.o2v || "",
-          "Current Quantity": p.qty,
+          "Current Quantity": vQty,
           "Enabled": statusVal === "active" ? "Y" : "N",
           "Taxable": "Y"
         });
