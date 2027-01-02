@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CatalogForge — E-Commerce CSV & Excel Cleaner</title>
-<script src="https://sheetjs.com"></script>
+<title>CatalogForge — Multi-Platform CSV & Excel Cleaner</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
   :root {
     --bg: #0f172a;
@@ -16,33 +16,32 @@
     --primary-hover: #2563eb;
     --success: #10b981;
     --warning: #f59e0b;
-    --danger: #ef4444;
   }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { background: var(--bg); color: var(--text); margin: 0; padding: 24px; line-height: 1.5; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.5; }
   .container { max-width: 1200px; margin: 0 auto; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-  h1 { margin: 0; font-size: 1.6rem; display: flex; align-items: center; gap: 10px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 1.55rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .badge { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.75rem; padding: 3px 10px; border-radius: 999px; font-weight: 600; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-  .card h2 { margin-top: 0; font-size: 1.1rem; color: #e2e8f0; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
-  .dropzone { border: 2px dashed #475569; border-radius: 10px; padding: 32px; text-align: center; cursor: pointer; transition: 0.2s; background: rgba(15, 23, 42, 0.4); }
+  .card h2 { margin-top: 0; font-size: 1.08rem; color: #e2e8f0; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px; }
+  .dropzone { border: 2px dashed #475569; border-radius: 10px; padding: 28px 20px; text-align: center; cursor: pointer; transition: 0.2s; background: rgba(15, 23, 42, 0.4); }
   .dropzone:hover, .dropzone.dragover { border-color: var(--primary); background: rgba(59, 130, 246, 0.08); }
-  .btn { background: var(--primary); color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn { background: var(--primary); color: white; border: none; padding: 11px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; }
   .btn:hover { background: var(--primary-hover); }
   .btn-secondary { background: #334155; color: #f1f5f9; }
   .btn-secondary:hover { background: #475569; }
   .btn-success { background: var(--success); color: #052e16; }
   .btn-success:hover { background: #059669; color: white; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 5px; }
   label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
-  select, input[type="text"], input[type="number"] { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 0.9rem; }
-  .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  select, input[type="text"], input[type="number"] { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 10px; border-radius: 6px; font-size: 0.92rem; }
+  .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .stat-box { background: #0f172a; border: 1px solid var(--border); padding: 12px 16px; border-radius: 8px; }
-  .stat-box .num { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+  .stat-box .num { font-size: 1.45rem; font-weight: 700; color: var(--primary); }
   .stat-box .lbl { font-size: 0.8rem; color: var(--muted); }
-  .table-wrap { overflow-x: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; }
+  .table-wrap { overflow-x: auto; max-height: 420px; border: 1px solid var(--border); border-radius: 8px; -webkit-overflow-scrolling: touch; }
   table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: left; }
   th { background: #0f172a; position: sticky; top: 0; padding: 10px; border-bottom: 1px solid var(--border); color: #cbd5e1; white-space: nowrap; }
   td { padding: 8px 10px; border-bottom: 1px solid #273548; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
@@ -52,14 +51,17 @@
   .alert-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
   .hidden { display: none; }
   .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .platform-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pill { padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--muted); font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+  .pill.active { background: var(--primary); color: white; border-color: var(--primary); }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <div>
-      <h1>CatalogForge <span class="badge">100% Local &amp; Private</span></h1>
-      <div style="color: var(--muted); font-size: 0.9rem;">Turn messy vendor Excel/CSV sheets into clean, safe Shopify import files.</div>
+      <h1>CatalogForge <span class="badge">Multi-Platform &amp; 100% Local</span></h1>
+      <div style="color: var(--muted); font-size: 0.9rem;">Convert messy vendor Excel/CSV sheets into clean Shopify, WooCommerce, or Square import files.</div>
     </div>
     <div class="toolbar">
       <button class="btn btn-secondary" onclick="loadSampleData()">Load Sample Messy Vendor File</button>
@@ -70,24 +72,32 @@
   <div class="card">
     <h2>1. Upload Client Spreadsheet (.xlsx, .xls, or .csv)</h2>
     <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
-      <div style="font-size: 1.05rem; font-weight: 600; margin-bottom: 6px;">Drop client file here or click to browse</div>
-      <div style="color: var(--muted); font-size: 0.85rem;">All processing happens right in your browser. Nothing is uploaded to any server.</div>
-      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" class="hidden" onchange="handleFile(event)">
+      <div style="font-size: 1.05rem; font-weight: 600; margin-bottom: 6px;">Tap to browse files or drop spreadsheet here</div>
+      <div style="color: var(--muted); font-size: 0.85rem;">Runs 100% in your browser. Client data never leaves your device.</div>
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" onchange="handleFile(event)">
     </div>
     <div id="fileInfo" style="margin-top: 12px; font-size: 0.88rem; color: var(--success);"></div>
   </div>
 
   <!-- STEP 2: MAP & RULES -->
   <div class="card hidden" id="step2">
-    <h2>2. Column Mapping &amp; Cleaning Rules</h2>
+    <h2>2. Target Platform, Column Mapping &amp; Cleaning Rules</h2>
+
+    <label style="display:block; margin-bottom:6px;">Target E-Commerce Platform</label>
+    <div class="platform-pills" id="platformPills">
+      <button type="button" class="pill active" data-platform="shopify" onclick="selectPlatform('shopify')">Shopify</button>
+      <button type="button" class="pill" data-platform="woocommerce" onclick="selectPlatform('woocommerce')">WooCommerce</button>
+      <button type="button" class="pill" data-platform="square" onclick="selectPlatform('square')">Square POS / Online</button>
+    </div>
+
     <div class="grid-2" id="mappingGrid"></div>
 
     <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);" class="grid-2">
       <div class="field">
-        <label>Default Product Status (Safety Guard)</label>
+        <label>Default Product Visibility (Safety Guard)</label>
         <select id="ruleStatus">
-          <option value="draft" selected>draft (Recommended — prevents unreviewed items going live)</option>
-          <option value="active">active (Publishes immediately on import)</option>
+          <option value="draft" selected>Draft / Hidden (Recommended — review before going live)</option>
+          <option value="active">Active / Published immediately on import</option>
         </select>
       </div>
       <div class="field">
@@ -95,28 +105,28 @@
         <input type="number" id="ruleMarkup" value="1" step="0.05" min="0.1">
       </div>
       <div class="field">
-        <label>Option 1 Label (if exploding combined options)</label>
+        <label>Option 1 Label (if splitting combined options)</label>
         <input type="text" id="opt1Label" value="Color">
       </div>
       <div class="field">
-        <label>Option 2 Label (if exploding combined options)</label>
+        <label>Option 2 Label (if splitting combined options)</label>
         <input type="text" id="opt2Label" value="Size">
       </div>
     </div>
 
     <div style="margin-top: 18px;">
-      <button class="btn" onclick="processCatalog()">Run Clean &amp; Generate Shopify Preview</button>
+      <button class="btn" onclick="processCatalog()">Run Clean &amp; Generate Preview</button>
     </div>
   </div>
 
   <!-- STEP 3: PREVIEW & EXPORT -->
   <div class="card hidden" id="step3">
-    <h2>3. Pre-Import Audit &amp; Safe Export</h2>
+    <h2>3. Pre-Import Audit &amp; Safe Export (<span id="activePlatformLabel">Shopify</span>)</h2>
     <div class="stats-bar" id="statsBar"></div>
     <div id="warningsBox"></div>
 
     <div class="toolbar" style="margin-bottom: 16px;">
-      <button class="btn btn-success" onclick="downloadCSV(cleanedRows, 'shopify_ready_import.csv')">Download Full Shopify CSV</button>
+      <button class="btn btn-success" id="btnDownloadFull" onclick="downloadFullCSV()">Download Full Shopify CSV</button>
       <button class="btn" onclick="downloadSampleCSV()">Download 3-Product Test Sample CSV</button>
       <button class="btn btn-secondary" onclick="downloadReport()">Download Client Audit Report (.txt)</button>
     </div>
@@ -134,16 +144,50 @@
 let rawRows = [];
 let rawHeaders = [];
 let cleanedRows = [];
+let currentHeaders = [];
+let targetPlatform = "shopify";
 let auditStats = {};
 
-const SHOPIFY_HEADERS = [
-  "Handle","Title","Body (HTML)","Vendor","Type","Tags","Published",
-  "Option1 Name","Option1 Value","Option2 Name","Option2 Value",
-  "Variant SKU","Variant Grams","Variant Inventory Tracker","Variant Inventory Qty",
-  "Variant Inventory Policy","Variant Fulfillment Service","Variant Price",
-  "Variant Compare At Price","Variant Requires Shipping","Variant Taxable",
-  "Image Src","Image Position","Image Alt Text","Status"
-];
+const PLATFORM_CONFIG = {
+  shopify: {
+    label: "Shopify",
+    filename: "shopify_ready_import.csv",
+    sampleFilename: "shopify_sample_3_products.csv",
+    groupCol: "Handle",
+    headers: [
+      "Handle","Title","Body (HTML)","Vendor","Type","Tags","Published",
+      "Option1 Name","Option1 Value","Option2 Name","Option2 Value",
+      "Variant SKU","Variant Grams","Variant Inventory Tracker","Variant Inventory Qty",
+      "Variant Inventory Policy","Variant Fulfillment Service","Variant Price",
+      "Variant Compare At Price","Variant Requires Shipping","Variant Taxable",
+      "Image Src","Image Position","Image Alt Text","Status"
+    ]
+  },
+  woocommerce: {
+    label: "WooCommerce",
+    filename: "woocommerce_ready_import.csv",
+    sampleFilename: "woocommerce_sample_3_products.csv",
+    groupCol: "ParentGroup",
+    headers: [
+      "Type","SKU","Name","Published","Is featured?","Visibility in catalog",
+      "Short description","Description","In stock?","Stock","Weight (kg)",
+      "Sale price","Regular price","Categories","Tags","Images","Parent",
+      "Attribute 1 name","Attribute 1 value(s)","Attribute 1 visible","Attribute 1 global",
+      "Attribute 2 name","Attribute 2 value(s)","Attribute 2 visible","Attribute 2 global"
+    ]
+  },
+  square: {
+    label: "Square",
+    filename: "square_ready_import.csv",
+    sampleFilename: "square_sample_3_products.csv",
+    groupCol: "Token",
+    headers: [
+      "Token","Item Name","Variation Name","SKU","Description","Category",
+      "Price","Option Name 1","Option Value 1","Option Name 2","Option Value 2",
+      "Current Quantity","Enabled","Taxable"
+    ]
+  }
+};
 
 const FIELD_DEFINITIONS = [
   { key: "sku", label: "SKU / Item Code *", guesses: ["itemcode","sku","code","item","part","id"] },
@@ -152,14 +196,13 @@ const FIELD_DEFINITIONS = [
   { key: "type", label: "Category / Type", guesses: ["category","type","department","group"] },
   { key: "options", label: "Combined Options (e.g. Red, Blue - S, M)", guesses: ["options","size/color","variants","sizes","colors"] },
   { key: "price", label: "Selling Price / MSRP *", guesses: ["msrp","price","retail","selling price","cost","wholesale"] },
-  { key: "comparePrice", label: "Compare-At Price (Optional)", guesses: ["compare","was","list price"] },
+  { key: "comparePrice", label: "Compare-At / Sale Price (Optional)", guesses: ["compare","was","list price"] },
   { key: "weight", label: "Weight (lbs, oz, kg, g)", guesses: ["weight","grams","lbs","mass"] },
   { key: "qty", label: "Inventory Quantity", guesses: ["qty","quantity","stock","inventory","on hand"] },
   { key: "desc", label: "Description / HTML", guesses: ["description","desc","details","body","notes"] },
   { key: "images", label: "Image URL(s)", guesses: ["photos","image","images","img","url","picture"] }
 ];
 
-// Drag & Drop handlers
 const dz = document.getElementById('dropzone');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
@@ -168,6 +211,16 @@ dz.addEventListener('drop', e => {
   dz.classList.remove('dragover');
   if (e.dataTransfer.files.length) readSpreadsheet(e.dataTransfer.files[0]);
 });
+
+function selectPlatform(platform) {
+  targetPlatform = platform;
+  document.querySelectorAll('#platformPills .pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.platform === platform);
+  });
+  if (rawRows.length && !document.getElementById('step3').classList.contains('hidden')) {
+    processCatalog();
+  }
+}
 
 function handleFile(e) {
   if (e.target.files.length) readSpreadsheet(e.target.files[0]);
@@ -205,7 +258,7 @@ function loadSampleData() {
       "Weight": "1.8 lbs",
       "Qty": "45",
       "Description": "<p style='color:red'>Water-resistant wax canvas.</p><br>Fits 15\" laptop! ",
-      "Photos": "http://vendor.com; http://vendor.com"
+      "Photos": "https://placehold.co/600x600.jpg; https://placehold.co/600x600.jpg"
     },
     {
       "ItemCode": "BOT-12",
@@ -218,7 +271,7 @@ function loadSampleData() {
       "Weight": "420g",
       "Qty": "120",
       "Description": "Double-wall vacuum steel.<br><br>Keeps drinks cold 24h.",
-      "Photos": "http://vendor.com"
+      "Photos": "https://placehold.co/600x600.jpg"
     },
     {
       "ItemCode": "HAT-04",
@@ -231,7 +284,20 @@ function loadSampleData() {
       "Weight": "3.5 oz",
       "Qty": "80",
       "Description": "100% merino wool rib knit.",
-      "Photos": "http://vendor.com; http://vendor.com"
+      "Photos": "https://placehold.co/600x600.jpg; https://placehold.co/600x600.jpg"
+    },
+    {
+      "ItemCode": "STV-21",
+      "Product Name": "Pocket Titanium Stove",
+      "Brand": "SummitGear",
+      "Category": "Camp Kitchen",
+      "Options": "",
+      "Wholesale": "18.00",
+      "MSRP": "$39.95",
+      "Weight": "1.6 oz",
+      "Qty": "65",
+      "Description": "Boils 1L of water in 3.5 minutes. Piezo ignition included.",
+      "Photos": "https://placehold.co/600x600.jpg"
     }
   ];
   rawHeaders = Object.keys(rawRows[0]);
@@ -314,13 +380,17 @@ function cleanHTML(html) {
   return cleaned;
 }
 
+function stripHTML(html) {
+  return String(html || "").replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function shortCode(str) {
   return String(str).toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 4) || "VAR";
 }
 
 function parseOptions(optStr, opt1Name, opt2Name) {
   if (!optStr || !String(optStr).trim()) {
-    return [{ o1n: "Title", o1v: "Default Title", o2n: "", o2v: "", suffix: "" }];
+    return [{ o1n: "Title", o1v: "Default Title", o2n: "", o2v: "", suffix: "", isDefault: true }];
   }
   const parts = String(optStr).split(/\s+-\s+|\s*\|\s*/);
   const group1 = parts[0].split(',').map(s => s.trim()).filter(Boolean);
@@ -333,7 +403,8 @@ function parseOptions(optStr, opt1Name, opt2Name) {
         combos.push({
           o1n: opt1Name, o1v: v1,
           o2n: opt2Name, o2v: v2,
-          suffix: `-${shortCode(v1)}-${shortCode(v2)}`
+          suffix: `-${shortCode(v1)}-${shortCode(v2)}`,
+          isDefault: false
         });
       });
     });
@@ -342,7 +413,8 @@ function parseOptions(optStr, opt1Name, opt2Name) {
       combos.push({
         o1n: opt1Name, o1v: v1,
         o2n: "", o2v: "",
-        suffix: `-${shortCode(v1)}`
+        suffix: `-${shortCode(v1)}`,
+        isDefault: false
       });
     });
   }
@@ -367,7 +439,7 @@ function processCatalog() {
   let imagesUpgraded = 0;
   let pricesFixed = 0;
 
-  rawRows.forEach((row, idx) => {
+  const products = rawRows.map((row, idx) => {
     const rawTitle = map.title ? String(row[map.title]).trim() : `Untitled Product ${idx + 1}`;
     let handle = slugify(rawTitle);
     if (usedHandles.has(handle)) {
@@ -397,59 +469,177 @@ function processCatalog() {
         })
       : [];
 
-    const variants = parseOptions(map.options ? row[map.options] : "", opt1Label, opt2Label);
+    imageList.forEach(img => {
+      if (!/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(img)) {
+        warnings.push(`Image URL for "${rawTitle}" (${img}) does not end in .jpg/.png/.webp — verify it points directly to an image.`);
+      }
+    });
+
+    const variants = parseOptions(map.options ? row[map.options] : "", opt1Label, opt2Label).map(v => {
+      let finalSku = `${baseSku}${v.suffix}`;
+      if (usedSkus.has(finalSku)) {
+        finalSku = `${finalSku}-${idx + 1}`;
+        warnings.push(`Duplicate SKU resolved to "${finalSku}".`);
+      }
+      usedSkus.add(finalSku);
+      return { ...v, sku: finalSku };
+    });
+
     if (variants.length > 100) {
-      warnings.push(`"${rawTitle}" generated ${variants.length} variants (exceeds Shopify's standard 100-variant limit).`);
+      warnings.push(`"${rawTitle}" generated ${variants.length} variants (exceeds standard 100-variant limit).`);
     }
 
-    const totalRowsNeeded = Math.max(variants.length, imageList.length);
+    return { handle, rawTitle, baseSku, vendor, type, tags, bodyHtml, price, comparePrice, grams, qty, imageList, variants };
+  });
 
-    for (let i = 0; i < totalRowsNeeded; i++) {
-      const isFirst = (i === 0);
-      const v = variants[i] || null;
-      const img = imageList[i] || "";
+  currentHeaders = PLATFORM_CONFIG[targetPlatform].headers;
 
-      let finalSku = "";
-      if (v) {
-        finalSku = `${baseSku}${v.suffix}`;
-        if (usedSkus.has(finalSku)) {
-          finalSku = `${finalSku}-${idx + 1}`;
-          warnings.push(`Duplicate SKU resolved to "${finalSku}".`);
-        }
-        usedSkus.add(finalSku);
+  products.forEach(p => {
+    if (targetPlatform === "shopify") {
+      const totalRowsNeeded = Math.max(p.variants.length, p.imageList.length);
+      for (let i = 0; i < totalRowsNeeded; i++) {
+        const isFirst = (i === 0);
+        const v = p.variants[i] || null;
+        const img = p.imageList[i] || "";
+        cleanedRows.push({
+          "_group": p.handle,
+          "Handle": p.handle,
+          "Title": isFirst ? p.rawTitle : "",
+          "Body (HTML)": isFirst ? p.bodyHtml : "",
+          "Vendor": isFirst ? p.vendor : "",
+          "Type": isFirst ? p.type : "",
+          "Tags": isFirst ? p.tags : "",
+          "Published": isFirst ? (statusVal === "active" ? "TRUE" : "FALSE") : "",
+          "Option1 Name": v ? v.o1n : "",
+          "Option1 Value": v ? v.o1v : "",
+          "Option2 Name": v ? v.o2n : "",
+          "Option2 Value": v ? v.o2v : "",
+          "Variant SKU": v ? v.sku : "",
+          "Variant Grams": v ? p.grams : "",
+          "Variant Inventory Tracker": v ? "shopify" : "",
+          "Variant Inventory Qty": v ? p.qty : "",
+          "Variant Inventory Policy": v ? "deny" : "",
+          "Variant Fulfillment Service": v ? "manual" : "",
+          "Variant Price": v ? p.price : "",
+          "Variant Compare At Price": v ? p.comparePrice : "",
+          "Variant Requires Shipping": v ? "TRUE" : "",
+          "Variant Taxable": v ? "TRUE" : "",
+          "Image Src": img,
+          "Image Position": img ? (i + 1) : "",
+          "Image Alt Text": img ? `${p.rawTitle}${v && !v.isDefault ? " - " + v.o1v : ""}` : "",
+          "Status": isFirst ? statusVal : ""
+        });
       }
+    } else if (targetPlatform === "woocommerce") {
+      const isVariable = p.variants.length > 1 || !p.variants[0].isDefault;
+      const weightKg = p.grams ? (p.grams / 1000).toFixed(3) : "";
+      const pubFlag = statusVal === "active" ? "1" : "0";
+      const visFlag = statusVal === "active" ? "visible" : "hidden";
 
-      cleanedRows.push({
-        "Handle": handle,
-        "Title": isFirst ? rawTitle : "",
-        "Body (HTML)": isFirst ? bodyHtml : "",
-        "Vendor": isFirst ? vendor : "",
-        "Type": isFirst ? type : "",
-        "Tags": isFirst ? tags : "",
-        "Published": isFirst ? (statusVal === "active" ? "TRUE" : "FALSE") : "",
-        "Option1 Name": v ? v.o1n : "",
-        "Option1 Value": v ? v.o1v : "",
-        "Option2 Name": v ? v.o2n : "",
-        "Option2 Value": v ? v.o2v : "",
-        "Variant SKU": finalSku,
-        "Variant Grams": v ? grams : "",
-        "Variant Inventory Tracker": v ? "shopify" : "",
-        "Variant Inventory Qty": v ? qty : "",
-        "Variant Inventory Policy": v ? "deny" : "",
-        "Variant Fulfillment Service": v ? "manual" : "",
-        "Variant Price": v ? price : "",
-        "Variant Compare At Price": v ? comparePrice : "",
-        "Variant Requires Shipping": v ? "TRUE" : "",
-        "Variant Taxable": v ? "TRUE" : "",
-        "Image Src": img,
-        "Image Position": img ? (i + 1) : "",
-        "Image Alt Text": img ? `${rawTitle}${v && v.o1v !== "Default Title" ? " - " + v.o1v : ""}` : "",
-        "Status": isFirst ? statusVal : ""
+      if (!isVariable) {
+        const v = p.variants[0];
+        cleanedRows.push({
+          "_group": p.handle,
+          "Type": "simple",
+          "SKU": v.sku,
+          "Name": p.rawTitle,
+          "Published": pubFlag,
+          "Is featured?": "0",
+          "Visibility in catalog": visFlag,
+          "Short description": "",
+          "Description": p.bodyHtml,
+          "In stock?": p.qty > 0 ? "1" : "0",
+          "Stock": p.qty,
+          "Weight (kg)": weightKg,
+          "Sale price": p.comparePrice ? p.price : "",
+          "Regular price": p.comparePrice || p.price,
+          "Categories": p.type,
+          "Tags": p.tags,
+          "Images": p.imageList.join(", "),
+          "Parent": "",
+          "Attribute 1 name": "", "Attribute 1 value(s)": "", "Attribute 1 visible": "", "Attribute 1 global": "",
+          "Attribute 2 name": "", "Attribute 2 value(s)": "", "Attribute 2 visible": "", "Attribute 2 global": ""
+        });
+      } else {
+        const attr1Vals = Array.from(new Set(p.variants.map(v => v.o1v).filter(Boolean))).join(", ");
+        const attr2Vals = Array.from(new Set(p.variants.map(v => v.o2v).filter(Boolean))).join(", ");
+        const attr1Name = p.variants[0].o1n;
+        const attr2Name = p.variants[0].o2n;
+
+        cleanedRows.push({
+          "_group": p.handle,
+          "Type": "variable",
+          "SKU": p.baseSku,
+          "Name": p.rawTitle,
+          "Published": pubFlag,
+          "Is featured?": "0",
+          "Visibility in catalog": visFlag,
+          "Short description": "",
+          "Description": p.bodyHtml,
+          "In stock?": "1",
+          "Stock": "",
+          "Weight (kg)": weightKg,
+          "Sale price": "",
+          "Regular price": "",
+          "Categories": p.type,
+          "Tags": p.tags,
+          "Images": p.imageList.join(", "),
+          "Parent": "",
+          "Attribute 1 name": attr1Name, "Attribute 1 value(s)": attr1Vals, "Attribute 1 visible": "1", "Attribute 1 global": "0",
+          "Attribute 2 name": attr2Name, "Attribute 2 value(s)": attr2Vals, "Attribute 2 visible": attr2Name ? "1" : "", "Attribute 2 global": attr2Name ? "0" : ""
+        });
+
+        p.variants.forEach((v, vIdx) => {
+          cleanedRows.push({
+            "_group": p.handle,
+            "Type": "variation",
+            "SKU": v.sku,
+            "Name": `${p.rawTitle} - ${[v.o1v, v.o2v].filter(Boolean).join(", ")}`,
+            "Published": pubFlag,
+            "Is featured?": "0",
+            "Visibility in catalog": visFlag,
+            "Short description": "",
+            "Description": "",
+            "In stock?": p.qty > 0 ? "1" : "0",
+            "Stock": p.qty,
+            "Weight (kg)": weightKg,
+            "Sale price": p.comparePrice ? p.price : "",
+            "Regular price": p.comparePrice || p.price,
+            "Categories": "",
+            "Tags": "",
+            "Images": p.imageList[vIdx] || "",
+            "Parent": p.baseSku,
+            "Attribute 1 name": attr1Name, "Attribute 1 value(s)": v.o1v, "Attribute 1 visible": "", "Attribute 1 global": "0",
+            "Attribute 2 name": attr2Name, "Attribute 2 value(s)": v.o2v, "Attribute 2 visible": "", "Attribute 2 global": attr2Name ? "0" : ""
+          });
+        });
+      }
+    } else if (targetPlatform === "square") {
+      p.variants.forEach(v => {
+        const varLabel = v.isDefault ? "Regular" : [v.o1v, v.o2v].filter(Boolean).join(", ");
+        cleanedRows.push({
+          "_group": p.handle,
+          "Token": `#${p.handle}`,
+          "Item Name": p.rawTitle,
+          "Variation Name": varLabel,
+          "SKU": v.sku,
+          "Description": stripHTML(p.bodyHtml),
+          "Category": p.type,
+          "Price": p.price,
+          "Option Name 1": v.isDefault ? "" : v.o1n,
+          "Option Value 1": v.isDefault ? "" : v.o1v,
+          "Option Name 2": v.o2n || "",
+          "Option Value 2": v.o2v || "",
+          "Current Quantity": p.qty,
+          "Enabled": statusVal === "active" ? "Y" : "N",
+          "Taxable": "Y"
+        });
       });
     }
   });
 
   auditStats = {
+    platform: PLATFORM_CONFIG[targetPlatform].label,
     inputRows: rawRows.length,
     productsCreated: usedHandles.size,
     variantsCreated: usedSkus.size,
@@ -463,25 +653,30 @@ function processCatalog() {
 }
 
 function renderPreview() {
+  const cfg = PLATFORM_CONFIG[targetPlatform];
   document.getElementById('step3').classList.remove('hidden');
+  document.getElementById('activePlatformLabel').textContent = cfg.label;
+  document.getElementById('btnDownloadFull').textContent = `Download Full ${cfg.label} CSV`;
 
   document.getElementById('statsBar').innerHTML = `
+    <div class="stat-box"><div class="num">${auditStats.productsCreated}</div><div class="lbl">Clean Products</div></div>
+    <div class="stat-box"><div class="num">${auditStats.variantsCreated}</div><div class="lbl">Unique Variants / SKUs</div></div>
     <div class="stat-box"><div class="num">${auditStats.outputRows}</div><div class="lbl">Total CSV Rows</div></div>
     <div class="stat-box"><div class="num">${auditStats.imagesUpgraded}</div><div class="lbl">HTTP → HTTPS Upgrades</div></div>
   `;
 
   const warnBox = document.getElementById('warningsBox');
   if (auditStats.warnings.length) {
-    warnBox.innerHTML = `<div class="alert alert-warn"><strong>Auto-Resolved Notices (${auditStats.warnings.length}):</strong><ul style="margin:6px 0 0 18px; padding:0;">${auditStats.warnings.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
+    warnBox.innerHTML = `<div class="alert alert-warn"><strong>Pre-Import Notices (${auditStats.warnings.length}):</strong><ul style="margin:6px 0 0 18px; padding:0;">${auditStats.warnings.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
   } else {
-    warnBox.innerHTML = `<div class="alert alert-ok"><strong>All Checks Passed:</strong> Unique handles, unique SKUs, clean UTF-8 formatting, and valid Shopify headers verified.</div>`;
+    warnBox.innerHTML = `<div class="alert alert-ok"><strong>All Checks Passed:</strong> Unique handles/SKUs, clean UTF-8 encoding, valid image extensions, and ${cfg.label} headers verified.</div>`;
   }
 
   const thead = document.querySelector('#previewTable thead');
   const tbody = document.querySelector('#previewTable tbody');
-  thead.innerHTML = `<tr>${SHOPIFY_HEADERS.map(h => `<th>${h}</th>`).join('')}</tr>`;
+  thead.innerHTML = `<tr>${currentHeaders.map(h => `<th>${h}</th>`).join('')}</tr>`;
   tbody.innerHTML = cleanedRows.slice(0, 50).map(r =>
-    `<tr>${SHOPIFY_HEADERS.map(h => `<td title="${String(r[h]).replace(/"/g, '&quot;')}">${r[h]}</td>`).join('')}</tr>`
+    `<tr>${currentHeaders.map(h => `<td title="${String(r[h] ?? "").replace(/"/g, '&quot;')}">${r[h] ?? ""}</td>`).join('')}</tr>`
   ).join('');
 }
 
@@ -493,9 +688,9 @@ function toCSVString(rows) {
     }
     return s;
   };
-  const lines = [SHOPIFY_HEADERS.join(",")];
+  const lines = [currentHeaders.join(",")];
   rows.forEach(r => {
-    lines.push(SHOPIFY_HEADERS.map(h => escapeCell(r[h])).join(","));
+    lines.push(currentHeaders.map(h => escapeCell(r[h])).join(","));
   });
   return lines.join("\r\n");
 }
@@ -512,20 +707,21 @@ function triggerDownload(content, filename, mime) {
   URL.revokeObjectURL(url);
 }
 
-function downloadCSV(rows, filename) {
-  triggerDownload(toCSVString(rows), filename, "text/csv;charset=utf-8;");
+function downloadFullCSV() {
+  triggerDownload(toCSVString(cleanedRows), PLATFORM_CONFIG[targetPlatform].filename, "text/csv;charset=utf-8;");
 }
 
 function downloadSampleCSV() {
-  const handles = Array.from(new Set(cleanedRows.map(r => r["Handle"]))).slice(0, 3);
-  const sampleRows = cleanedRows.filter(r => handles.includes(r["Handle"]));
-  downloadCSV(sampleRows, "sample_3_products.csv");
+  const groups = Array.from(new Set(cleanedRows.map(r => r["_group"]))).slice(0, 3);
+  const sampleRows = cleanedRows.filter(r => groups.includes(r["_group"]));
+  triggerDownload(toCSVString(sampleRows), PLATFORM_CONFIG[targetPlatform].sampleFilename, "text/csv;charset=utf-8;");
 }
 
 function downloadReport() {
   const report = [
-    "CATALOGFORGE — PRE-IMPORT AUDIT & SAFETY REPORT",
-    "===============================================",
+    `CATALOGFORGE — ${auditStats.platform.toUpperCase()} PRE-IMPORT AUDIT REPORT`,
+    "=====================================================",
+    `Target Platform       : ${auditStats.platform}`,
     `Source Rows Processed : ${auditStats.inputRows}`,
     `Unique Products Built : ${auditStats.productsCreated}`,
     `Unique Variants/SKUs  : ${auditStats.variantsCreated}`,
@@ -534,12 +730,12 @@ function downloadReport() {
     `Price Cells Cleaned   : ${auditStats.pricesFixed}`,
     "",
     "SAFE IMPORT INSTRUCTIONS FOR STORE OWNER:",
-    "1. In Shopify Admin -> Products, click 'Export' -> 'All products' to save a backup first.",
-    "2. Upload 'sample_3_products.csv' first (leave 'Overwrite existing products' UNCHECKED).",
-    "3. Inspect those 3 draft products in your admin panel to verify prices, variants, and photos.",
-    "4. Once satisfied, import 'shopify_ready_import.csv' and publish your draft items when ready."
+    "1. Export a backup of your current product catalog before importing.",
+    `2. Upload '${PLATFORM_CONFIG[targetPlatform].sampleFilename}' first (leave 'Overwrite existing products' UNCHECKED).`,
+    "3. Inspect those 3 draft/hidden products in your admin panel to verify prices, variants, and photos.",
+    `4. Once satisfied, import '${PLATFORM_CONFIG[targetPlatform].filename}' and publish your items when ready.`
   ].join("\n");
-  triggerDownload(report, "cleanup_report.txt", "text/plain;charset=utf-8;");
+  triggerDownload(report, `${targetPlatform}_cleanup_report.txt`, "text/plain;charset=utf-8;");
 }
 </script>
 </body>
